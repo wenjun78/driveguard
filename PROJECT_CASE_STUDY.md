@@ -4,7 +4,7 @@
 > **Core stack:** Python, PySpark, Delta Lake, Unity Catalog, MLflow, XGBoost, Databricks Asset Bundles (serverless jobs), FastAPI, GitHub Actions  
 > **Data and platform options:** Databricks Free Edition (serverless, CPU model serving) or any workspace; local mode with Parquet, local Spark and a sqlite MLflow store  
 > **Repository:** https://github.com/wenjun78/driveguard  
-> **Public console URL supplied by the project owner (live workspace reads or labelled snapshot fallback):** https://driveguard-kf09.onrender.com/  
+> **Public static console (published Databricks snapshots and on-device inference):** https://wenjun78.github.io/portfolio/driveguard-console/  
 > **Related documentation:** [README](README.md) · [Portfolio page](https://wenjun78.github.io/portfolio/driveguard.html) · [Evaluation protocol](docs/evaluation.md) · [Architecture](docs/architecture.md) · [Data notes](docs/data.md) · [Databricks guide](docs/databricks.md) · [Console](docs/console.md)
 
 ## The data
@@ -49,7 +49,7 @@ The project turns these into engineering requirements and tests. The business fr
 4. Register the model in Unity Catalog with a champion gate; package feature spec and drift reference with the weights.
 5. Score the fleet daily, rank at a budget, attach reason codes, make re-runs idempotent.
 6. Monitor input and score drift, back-fill real outcomes as labels mature, and gate retraining on that evidence.
-7. Expose everything through a public console that reads the workspace live and degrades honestly.
+7. Expose everything through a public static console with dated snapshots and a verified on-device model; retain the optional authenticated workspace API.
 8. Run the whole lifecycle from the repository: CI, one-click bootstrap, scheduled daily operation, automatic data top-up.
 
 **Boundaries**
@@ -210,7 +210,7 @@ For the Databricks path, the README's "Run it from GitHub" section lists the two
 - Real telemetry for 33k drives lands, is cleaned, featurised, labelled with censoring, and scored daily in a Databricks workspace from a one-click workflow.
 - A model evaluated forward in time, at the budget an operator would use, against the rule an operator already has — with the comparison logged in MLflow rather than asserted.
 - Real outcomes flow back into monitoring as labels mature; retraining is gated on that evidence.
-- A public console reads the workspace live and degrades honestly.
+- A public static console displays dated pipeline exports and runs verified browser inference; optional FastAPI serves live workspace reads.
 
 **Intended business impact, not a measured outcome**
 

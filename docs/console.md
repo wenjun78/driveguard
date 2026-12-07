@@ -1,4 +1,4 @@
-# The fleet console (live app)
+# The fleet console
 
 A public, read-only web console over the pipeline's own outputs: today's ranked alerts with reason codes and -
 once each snapshot's 30 days have elapsed - what actually happened; matured recall / precision / lead time over
@@ -29,7 +29,7 @@ DG_CATALOG=workspace DG_SCHEMA=driveguard \
 uvicorn driveguard.app.server:app                     # live
 ```
 
-`render.yaml` deploys it on Render's free tier (`driveguard-kf09.onrender.com`); fill the three Databricks values in
+The optional `render.yaml` deploys the FastAPI version on Render; fill the three Databricks values in
 the dashboard to go live, leave them blank for demo mode. A `Dockerfile` is included for anywhere else.
 
 ## Why it does not hammer the warehouse
@@ -71,3 +71,7 @@ Interactive docs at `/api/docs`.
 If Databricks rejects new runs (including Free Edition compute restrictions), GitHub Actions remains failed and the last successful published snapshot is preserved. No new snapshot is published if the export is skipped. The console shows stale replay data when the live connection works but scores lag the replay cursor, or shows the last available snapshot when the connection fails.
 
 When Databricks permits execution again, the next successful daily job ingests outstanding files through the cursor, rebuilds features, and scores unprocessed dates after the last recorded scoring date in batches of seven. The existing champion at recovery time is used; the missed scores are retrospective, not evidence of daily real-time execution during the outage. Existing scored dates remain unchanged. Monitoring and the retraining gate run at the recovered cursor, and a successful export publishes the refreshed snapshot. This does not reconstruct historical monitoring runs or historical model promotions. The initial build job remains the way to initialise an empty workspace.
+
+## Public static console
+
+The [public fleet console](https://wenjun78.github.io/portfolio/driveguard-console/) is hosted in the portfolio GitHub Pages repository. It does not need a running FastAPI or Render service. The daily workflow still runs the real Databricks ML pipeline. After a successful daily run, the browser-snapshot workflow reads the published snapshot, splits alert and drive history into individual files, exports the current XGBoost tree ensemble, and verifies prediction probabilities and TreeSHAP contributions against native XGBoost before publishing the browser-snapshot branch. The browser downloads an immutable snapshot revision, labels the replay date and export time, and computes what-if predictions locally. No Databricks tokens or model-serving credentials are sent to the browser. The last verified snapshot remains available if the pipeline or browser exporter fails. Direct workspace queries and owner-only job triggering remain features of the optional FastAPI deployment, not the public static console.

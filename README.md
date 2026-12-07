@@ -9,7 +9,7 @@ MLflow + Unity Catalog model lifecycle, budgeted batch alerting with reason code
 condition-triggered retraining, Asset Bundle jobs, CI — and a public **fleet console** that reads it all live.
 Runs on Databricks Free Edition with a subset; the same package also supports local Spark and Parquet.
 
-**Fleet console:** [driveguard-kf09.onrender.com](https://driveguard-kf09.onrender.com) — ranked alerts with reason codes and hindsight, matured-label monitoring, model lifecycle, job runs, what-if scoring ([how it works](docs/console.md)). Reads the Databricks workspace live and falls back to a labelled snapshot. The `daily` workflow advances the historical replay one data-day per calendar day; its [run history](https://github.com/wenjun78/driveguard/actions/workflows/daily.yml) and the console's Pipeline view (job runs, replay cursor) are the record of how far the replay has got.
+**Fleet console:** [DriveGuard fleet console](https://wenjun78.github.io/portfolio/driveguard-console/) — ranked alerts with reason codes and hindsight, matured-label monitoring, model lifecycle, job runs, what-if scoring ([how it works](docs/console.md)). The public static console loads published Databricks results and executes the verified champion locally in the browser. The optional FastAPI app still supports authenticated live workspace reads. The `daily` workflow advances the historical replay one data-day per calendar day; its [run history](https://github.com/wenjun78/driveguard/actions/workflows/daily.yml) and the console's Pipeline view (job runs, replay cursor) are the record of how far the replay has got.
 
 **Headline (real data, <!--dg:split.test_days-->90<!--/dg-->-day held-out test):** <!--dg:test.drive_recall0-->71<!--/dg--> % of the <!--dg:test.failing_drives-->120<!--/dg--> drives that failed were on the daily list within their last 30 days, median lead <!--dg:test.lead_median-->18<!--/dg--> days, at a budget of 0.5 % of the fleet; the operator's five-counter rule catches <!--dg:rule.drive_recall0-->5<!--/dg--> % at the same budget.
 
@@ -129,7 +129,7 @@ are always those of the model that is scoring the fleet.
 **Historical replay (started 1 Nov 2026).** The daily job runs on the replay clock with `DG_REPLAY_ANCHOR=2025-01-01@2026-11-01`:
 the console's "today" started at 1 Jan 2025 and advances one data-day per real day, walking through the champion's
 held-out test period — every replayed alert is on a day the model never trained or validated on. Matured outcomes,
-drift and the retraining decision accrue day by day at [driveguard-kf09.onrender.com](https://driveguard-kf09.onrender.com);
+drift and the retraining decision accrue day by day at [DriveGuard fleet console](https://wenjun78.github.io/portfolio/driveguard-console/);
 the `fetch-quarters` workflow adds Backblaze quarters as they are published so the replay never runs out of road.
 
 Regenerate the table: `python scripts/report.py` against the workspace (or read `app_snapshot/model.json`).
@@ -164,7 +164,7 @@ notebooks/             Databricks notebooks 01-07 — thin wrappers that pass wi
 resources/jobs.yml     Asset Bundle jobs: one-off build; daily ingest -> score -> monitor -> condition -> retrain
 databricks.yml         bundle, variables, wheel artifact, targets
 scripts/               download_backblaze.py (subset by serial hash) · make_fixture.py (synthetic fleet) · report.py · export_snapshot.py
-render.yaml, Dockerfile  deploy the console (Render free tier, or any container host)
+render.yaml, Dockerfile  optional authenticated console deployment; public demo is on GitHub Pages
 tests/                 label semantics, censoring, time safety, schema drift, splits, budgeted metrics, PSI, end-to-end
 docs/                  evaluation protocol, architecture, data notes, Databricks guide
 .github/workflows/     ci (lint, tests, wheel, bundle deploy) · databricks-bootstrap (data -> Volume -> deploy -> build run -> snapshot) · daily (job run + snapshot) · fetch-quarters (new Backblaze data)
