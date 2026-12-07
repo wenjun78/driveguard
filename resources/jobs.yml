@@ -104,6 +104,8 @@ resources:
           environment_key: default
           notebook_task:
             notebook_path: ../notebooks/05_score.py
+            base_parameters:
+              catch_up: "true"
         - task_key: monitor
           depends_on: [{ task_key: score }]
           environment_key: default

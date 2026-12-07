@@ -58,7 +58,20 @@ jobs:
         run: databricks bundle deploy -t live --var="replay_anchor=${{ vars.DG_REPLAY_ANCHOR || secrets.DG_REPLAY_ANCHOR }}"
       - name: Run the daily job
         if: steps.cfg.outputs.configured == 'true'
-        run: databricks bundle run -t live driveguard_daily --var="replay_anchor=${{ vars.DG_REPLAY_ANCHOR || secrets.DG_REPLAY_ANCHOR }}"
+        id: daily_run
+        run: |
+          set -o pipefail
+          databricks bundle run -t live driveguard_daily --var="replay_anchor=${{ vars.DG_REPLAY_ANCHOR || secrets.DG_REPLAY_ANCHOR }}" 2>&1 | tee /tmp/driveguard-daily.log
+      - name: Explain failed Databricks execution
+        if: failure() && steps.daily_run.outcome == 'failure'
+        run: |
+          echo "### DriveGuard daily execution failed" >> "$GITHUB_STEP_SUMMARY"
+          if grep -qi 'Triggering new runs.*disabled temporarily' /tmp/driveguard-daily.log; then
+            echo "::warning::Databricks workspace is refusing new runs. Check Free Edition compute limits or workspace restrictions. The previous successful snapshot is preserved."
+            echo "Databricks refused new job execution. The previous successful snapshot remains unchanged. Once execution is restored, the daily scoring task catches up missed dates." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "See the daily job log for the failure. No new snapshot was published." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Export console snapshot
         if: steps.cfg.outputs.configured == 'true'
         id: export
@@ -70,6 +83,7 @@ jobs:
           python scripts/export_snapshot.py --source databricks --out app_snapshot
           after=$(python -c "import json;print(json.load(open('app_snapshot/model.json'))['champion']['version'])")
           echo "champion_before=$before" >> "$GITHUB_OUTPUT"; echo "champion_after=$after" >> "$GITHUB_OUTPUT"
+          echo "exported=true" >> "$GITHUB_OUTPUT"
           echo "champion: v$before -> v$after"
       - name: New champion -> refresh docs and commit snapshot to main
         if: steps.cfg.outputs.configured == 'true' && steps.export.outputs.champion_after != '' && steps.export.outputs.champion_before != steps.export.outputs.champion_after
@@ -85,7 +99,7 @@ jobs:
           git commit -qF /tmp/msg
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
       - name: Publish snapshot branch (single commit, force-pushed; the console fetches it)
-        if: steps.cfg.outputs.configured == 'true'
+        if: steps.export.outputs.exported == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

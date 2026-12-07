@@ -19,6 +19,7 @@ dbutils.widgets.text("experiment", "/Shared/driveguard")
 dbutils.widgets.text("replay_anchor", "")
 dbutils.widgets.text("as_of", "")
 dbutils.widgets.text("backfill_days", "0")
+dbutils.widgets.text("catch_up", "false")
 
 os.environ["DG_CATALOG"] = dbutils.widgets.get("catalog")
 os.environ["DG_SCHEMA"] = dbutils.widgets.get("schema")
@@ -51,6 +52,8 @@ as_of = dbutils.widgets.get("as_of") or None
 backfill_days = int(dbutils.widgets.get("backfill_days") or 0)
 if backfill_days > 0:
     result = score.backfill(spark, settings, backfill_days)
+elif dbutils.widgets.get("catch_up").lower() == "true" and not as_of:
+    result = score.catch_up(spark, settings)
 else:
     result = score.run(spark, settings, as_of)
 print(json.dumps(result, indent=1, default=str))

@@ -65,3 +65,9 @@ shown. Without an anchor, "today" is simply the latest day in the gold table.
 | `POST /api/predict` | `{"serial": ...}` or `{"model": ..., "features": {...}}` → probability + reason codes |
 
 Interactive docs at `/api/docs`.
+
+## Recovery after a missed daily run
+
+If Databricks rejects new runs (including Free Edition compute restrictions), GitHub Actions remains failed and the last successful published snapshot is preserved. No new snapshot is published if the export is skipped. The console shows stale replay data when the live connection works but scores lag the replay cursor, or shows the last available snapshot when the connection fails.
+
+When Databricks permits execution again, the next successful daily job ingests outstanding files through the cursor, rebuilds features, and scores unprocessed dates after the last recorded scoring date in batches of seven. The existing champion at recovery time is used; the missed scores are retrospective, not evidence of daily real-time execution during the outage. Existing scored dates remain unchanged. Monitoring and the retraining gate run at the recovered cursor, and a successful export publishes the refreshed snapshot. This does not reconstruct historical monitoring runs or historical model promotions. The initial build job remains the way to initialise an empty workspace.

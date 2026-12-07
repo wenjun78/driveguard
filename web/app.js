@@ -64,14 +64,29 @@
     s.classList.remove("live", "snapshot");
     if (j.source === "databricks" && j.live_ok) {
       s.classList.add("live");
-      t.textContent = `live · ${j.data.workspace || "databricks"} · ${j.data.catalog}.${j.data.schema}`;
+      t.textContent = `live connection · as of ${j.data.as_of || "—"}`;
       b.hidden = true;
+      const anchor = j.data.replay_anchor;
+      if (anchor && j.data.as_of) {
+        const [dataDay, realDay] = anchor.split("@");
+        const now = new Date().toISOString().slice(0, 10);
+        const expected = Date.parse(dataDay) + Date.parse(now) - Date.parse(realDay);
+        const lag = Math.round((expected - Date.parse(j.data.as_of)) / 86400000);
+        if (Number.isFinite(lag) && lag > 1) {
+          s.classList.remove("live");
+          s.classList.add("snapshot");
+          t.textContent = `stale · as of ${j.data.as_of}`;
+          b.hidden = false;
+          b.textContent = `Databricks is reachable, but the scored fleet is ${lag} replay days behind the scheduled cursor. Results are historical until the pipeline catches up.`;
+        }
+      }
     } else {
       s.classList.add("snapshot");
       t.textContent = `snapshot · as of ${j.data.as_of || "—"}`;
       b.hidden = false;
       b.textContent = j.data.note || "Serving the bundled snapshot. Point the console at a Databricks workspace to go live.";
-      if (j.data.primary === "databricks" && !j.live_ok) b.textContent = `Databricks workspace unreachable (${j.data.last_error || "unknown"}) — showing the bundled snapshot meanwhile.`;
+      if (j.data.primary === "databricks" && !j.live_ok) b.textContent = "Databricks is unavailable — showing the last available snapshot.";
+      if (j.data.generated_at) b.textContent += ` Snapshot exported: ${j.data.generated_at.slice(0, 10)} UTC.`;
     }
   }
 

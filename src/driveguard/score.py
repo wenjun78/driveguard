@@ -158,3 +158,37 @@ def backfill(spark: SparkSession, s: Settings, days: int, model_uri: str | None 
     out = score_dates(spark, store, s, gold, dates, uri, model)
     out.pop("top_alerts")
     return out
+
+
+def catch_up(spark: SparkSession, s: Settings, model_uri: str | None = None) -> dict[str, Any]:
+    """Score missing days after the last recorded snapshot, in bounded batches.
+
+    Recovered predictions are retrospective: they use the champion available at recovery time,
+    not a fabricated historical job timestamp. Existing scored dates are left untouched.
+    """
+    setup_mlflow(s)
+    store = TableStore(spark, s)
+    gold = store.read(TABLES["gold"])
+    now = replay.resolve_as_of(None, gold.agg(F.max("date")).first()[0])
+    candidates = gold.filter((F.col("date") <= F.lit(now)) & (F.col("is_failure_row") == 0))
+    latest = None
+    if store.exists(TABLES["alerts"]):
+        latest = store.read(TABLES["alerts"]).filter(F.col("date") <= F.lit(now)).agg(F.max("date")).first()[0]
+    if latest is None:
+        # A new installation still uses the build job for the initial historical replay.
+        return run(spark, s, model_uri=model_uri)
+    dates = sorted(r[0] for r in candidates.filter(F.col("date") > F.lit(latest)).select("date").distinct().collect())
+    if not dates:
+        return {"snapshot_date": latest.isoformat(), "dates_scored": 0, "note": "Already scored through cursor"}
+    uri = resolve_model_uri(s, model_uri)
+    model = load_model(uri)
+    for start in range(0, len(dates), 7):
+        batch = dates[start : start + 7]
+        score_dates(spark, store, s, gold, batch, uri, model)
+    return {
+        "snapshot_date": dates[-1].isoformat(),
+        "dates_scored": len(dates),
+        "recovered_dates": [d.isoformat() for d in dates],
+        "model_uri": uri,
+        "note": "Retrospective catch-up using current champion; prior scored dates preserved",
+    }
