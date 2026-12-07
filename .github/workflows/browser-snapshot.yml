@@ -1,0 +1,57 @@
+name: browser-snapshot
+on:
+  workflow_run:
+    workflows: [daily]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/publish_browser_snapshot.py'
+      - 'web/browser-model.js'
+      - 'web/test-browser-model.cjs'
+      - '.github/workflows/browser-snapshot.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: driveguard-browser-snapshot
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch published Databricks snapshot
+        run: |
+          git fetch origin snapshot
+          git worktree add --detach /tmp/dg-source FETCH_HEAD
+          git -C /tmp/dg-source rev-parse HEAD > /tmp/dg-source-sha
+      - name: Export browser assets
+        run: |
+          pip install 'xgboost>=2.0,<4' numpy
+          python scripts/publish_browser_snapshot.py --snapshot /tmp/dg-source/app_snapshot --out /tmp/dg-browser --source-commit "$(cat /tmp/dg-source-sha)"
+      - name: Check inference and TreeSHAP against native XGBoost
+        run: node web/test-browser-model.cjs /tmp/dg-browser
+      - name: Publish verified assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          rm /tmp/dg-browser/parity.json
+          cd /tmp/dg-browser
+          git init -q -b browser-snapshot
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          git commit -qm "Browser snapshot from $(cat /tmp/dg-source-sha)"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:browser-snapshot
