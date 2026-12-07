@@ -46,6 +46,9 @@ jobs:
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: databricks
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     env:
       DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST || secrets.DATABRICKS_HOST }}

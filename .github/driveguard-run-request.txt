@@ -1,0 +1,2 @@
+2026-12-07: Owner requested daily pipeline recovery after Databricks identity verification.
+Update this file on main to explicitly request a new daily run; ordinary commits do not trigger it.
