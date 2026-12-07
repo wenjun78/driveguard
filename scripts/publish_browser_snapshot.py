@@ -1,4 +1,5 @@
 """Publish a compact, browser-readable copy of the genuine exported snapshot."""
+
 from __future__ import annotations
 
 import argparse
@@ -63,32 +64,56 @@ def main():
     assert 0 < float(base) < 1
     names = spec["numeric"] + ["model_code", "model_freq"]
     packed = [
-        [t["left_children"], t["right_children"], t["split_indices"], t["split_conditions"],
-         t["default_left"], t["sum_hessian"]]
+        [
+            t["left_children"],
+            t["right_children"],
+            t["split_indices"],
+            t["split_conditions"],
+            t["default_left"],
+            t["sum_hessian"],
+        ]
         for t in trees
     ]
-    write(a.out / "browser-model.json", {
-        "version": meta["champion_version"], "spec": spec, "base": float(base), "trees": packed
-    })
+    write(
+        a.out / "browser-model.json",
+        {"version": meta["champion_version"], "spec": spec, "base": float(base), "trees": packed},
+    )
     # Include real snapshot features and missing/unknown-model probes; compare against native XGBoost.
     samples = [d["latest_features"] for d in drives.values() if d.get("latest_features")][:24]
     samples += [{"model": "UNKNOWN"}, {"model": "ST12000NM0008", "smart_9_raw": 20000, "smart_194_raw": 30}]
-    matrix = np.array([
-        [float(s[k]) if s.get(k) is not None else np.nan for k in spec["numeric"]]
-        + [spec["model_vocab"].get(str(s.get("model", "UNKNOWN")), -1),
-           spec["model_freq"].get(str(s.get("model", "UNKNOWN")), 0)]
-        for s in samples
-    ], dtype=np.float32)
+    matrix = np.array(
+        [
+            [float(s[k]) if s.get(k) is not None else np.nan for k in spec["numeric"]]
+            + [
+                spec["model_vocab"].get(str(s.get("model", "UNKNOWN")), -1),
+                spec["model_freq"].get(str(s.get("model", "UNKNOWN")), 0),
+            ]
+            for s in samples
+        ],
+        dtype=np.float32,
+    )
     probs = booster.inplace_predict(matrix, validate_features=False)
     contribs = booster.predict(xgb.DMatrix(matrix, feature_names=names), pred_contribs=True)[:, :-1]
-    write(a.out / "parity.json", clean([
-        {"features": s, "probability": float(p), "contributions": c.tolist()}
-        for s, p, c in zip(samples, probs, contribs, strict=True)
-    ]))
-    write(a.out / "manifest.json", {
-        **meta, "source_commit": a.source_commit, "as_of": overview["as_of"],
-        "dates": sorted(alerts), "serials": sorted(drives), "horizon_days": overview["horizon_days"],
-    })
+    write(
+        a.out / "parity.json",
+        clean(
+            [
+                {"features": s, "probability": float(p), "contributions": c.tolist()}
+                for s, p, c in zip(samples, probs, contribs, strict=True)
+            ]
+        ),
+    )
+    write(
+        a.out / "manifest.json",
+        {
+            **meta,
+            "source_commit": a.source_commit,
+            "as_of": overview["as_of"],
+            "dates": sorted(alerts),
+            "serials": sorted(drives),
+            "horizon_days": overview["horizon_days"],
+        },
+    )
 
 
 if __name__ == "__main__":
